@@ -155,14 +155,20 @@ def fetch_with_retries(
 def collect(
     start_date: str = START_DATE,
     end_date: str = END_DATE,
+    out_dir: str | Path | None = None,
     force_download: bool = False,
 ) -> None:
     """
     Collects raw JSON files for all locations from Open-Meteo API.
-    Saves results to data/raw/<location>.json.
-    Skips downloads if files already exist unless force_download is True.
+    Saves results to <out_dir>/<location>.json (default: data/raw/).
+    Skips downloads if files already cover the same dates and variables,
+    unless force_download is True.
+
+    The argument order (start_date, end_date, out_dir) matches the call in
+    predict.py, which downloads a test range into test/<start>_<end>/.
     """
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    output_dir = Path(out_dir) if out_dir is not None else OUTPUT_DIR
+    output_dir.mkdir(parents=True, exist_ok=True)
     hourly_times: deque[float] = deque()
     daily_times: deque[float] = deque()
 
@@ -175,7 +181,7 @@ def collect(
 
     with requests.Session() as session:
         for location, (latitude, longitude) in LOCATIONS.items():
-            output_file = OUTPUT_DIR / f"{location}.json"
+            output_file = output_dir / f"{location}.json"
 
             # Requirement: Do not re-download if file already exists for the target date range and variables
             if output_file.exists() and not force_download:
@@ -221,4 +227,16 @@ def collect(
 
 
 if __name__ == "__main__":
-    collect()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Collect daily weather data from the Open-Meteo Historical Weather API.")
+    parser.add_argument("--start", default=START_DATE, help=f"First date, YYYY-MM-DD (default {START_DATE}).")
+    parser.add_argument("--end", default=END_DATE, help=f"Last date, YYYY-MM-DD (default {END_DATE}).")
+    parser.add_argument("--out-dir", default=None, help="Folder for the raw JSON files (default data/raw/).")
+    parser.add_argument(
+        "--force-refresh",
+        action="store_true",
+        help="Re-download all locations even if matching raw JSON files already exist in data/raw/.",
+    )
+    args = parser.parse_args()
+    collect(args.start, args.end, args.out_dir, force_download=args.force_refresh)

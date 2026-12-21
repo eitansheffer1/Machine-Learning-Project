@@ -1,7 +1,12 @@
-requests>=2.31.0
-pandas>=2.1.0
-numpy>=1.26.0
-matplotlib>=3.8.0
-seaborn>=0.13.0
-scipy>=1.11.0
-nbformat>=5.9.0
+# Exact versions, tested on Python 3.11 (the grading environment). Used by data_collection.py, sensing.py and the notebook
+requests==2.34.2
+pandas==3.0.5
+numpy==2.4.6
+matplotlib==3.11.2
+seaborn==0.13.2
+scipy==1.17.1
+scikit-learn==1.9.1
+# Needed to open and re-execute the notebook
+nbformat==5.11.1
+nbconvert==7.17.2
+ipykernel==7.4.0

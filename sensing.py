@@ -89,6 +89,39 @@ def load_raw_json_files(raw_dir: Path, locations: List[str]) -> pd.DataFrame:
     return combined_df
 
 
+def sense(raw_dir: str | Path, locations: List[str] = LOCATIONS) -> pd.DataFrame:
+    """
+    Offline sensing for predict.py. Reads every <location>.json found in raw_dir and returns
+    one table with 'location', 'date' and the daily variables, one row per (location, date).
+
+    Unlike load_raw_json_files(), it never stops on a missing or broken file: that city is
+    skipped with a warning, and predict.py still writes a fallback prediction for it.
+    Missing values (null in the JSON) stay NaN.
+    """
+    raw_dir = Path(raw_dir)
+    frames: List[pd.DataFrame] = []
+    for loc in locations:
+        json_path = raw_dir / f"{loc}.json"
+        try:
+            payload = json.loads(json_path.read_text(encoding="utf-8"))
+            daily = pd.DataFrame(payload["daily"]).rename(columns={"time": "date"})
+        except Exception as exc:  # missing file, bad JSON or no 'daily' block
+            logging.warning("[%s] No usable raw data in %s (%s), skipping.", loc, json_path, exc)
+            continue
+        daily["location"] = loc
+        for col in DAILY_VARIABLES:
+            if col not in daily.columns:
+                daily[col] = np.nan
+        frames.append(daily[["location", "date"] + DAILY_VARIABLES])
+        logging.info("[%s] Sensed %d daily records.", loc, len(daily))
+
+    if not frames:
+        return pd.DataFrame(columns=["location", "date"] + DAILY_VARIABLES)
+    sensed = pd.concat(frames, ignore_index=True).drop_duplicates(subset=["location", "date"])
+    sensed[DAILY_VARIABLES] = sensed[DAILY_VARIABLES].apply(pd.to_numeric, errors="coerce")
+    return sensed.reset_index(drop=True)
+
+
 def create_sensed_data(df: pd.DataFrame, output_path: Path) -> pd.DataFrame:
     """
     Deduplicates combined DataFrame by (location, date) and saves sensed_data.csv.
